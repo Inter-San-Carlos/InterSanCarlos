@@ -1,0 +1,111 @@
+name: Security gates
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-audit:
+    name: Build, test and dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/InterSanCarlos.Web/package-lock.json
+
+      - name: Restore and test .NET
+        run: |
+          dotnet restore InterSanCarlos.sln
+          dotnet test InterSanCarlos.sln --configuration Release --no-restore --logger "trx;LogFileName=dotnet-tests.trx"
+
+      - name: Validate Azure infrastructure
+        run: |
+          mkdir -p artifacts
+          az bicep build --file infra/azure/main.bicep --outfile artifacts/azure-main.json
+          az bicep build-params --file infra/azure/main.staging.bicepparam --outfile artifacts/azure-staging.parameters.json
+          az bicep build-params --file infra/azure/main.production.bicepparam --outfile artifacts/azure-production.parameters.json
+
+      - name: Enforce compiled Azure security invariants
+        shell: pwsh
+        run: ./scripts/security/Test-CompiledAzureSecurity.ps1 -TemplatePath artifacts/azure-main.json
+
+      - name: Test TLS certificate alert thresholds
+        shell: pwsh
+        run: ./scripts/security/Test-TlsCertificateExpiryPolicy.ps1
+
+      - name: Audit NuGet packages
+        shell: pwsh
+        run: ./scripts/security/Test-NuGetVulnerabilities.ps1 -Solution InterSanCarlos.sln -ReportPath artifacts/nuget-vulnerabilities.json
+
+      - name: Install frontend dependencies
+        working-directory: src/InterSanCarlos.Web
+        run: npm ci
+
+      - name: Audit, lint, test and build frontend
+        working-directory: src/InterSanCarlos.Web
+        run: |
+          set -o pipefail
+          mkdir -p ../../artifacts
+          npm audit --audit-level=high --json | tee ../../artifacts/npm-audit.json
+          npm run lint
+          npm test
+          npm run build
+
+      - name: Verify same-origin production package
+        run: |
+          dotnet publish src/InterSanCarlos.Api/InterSanCarlos.Api.csproj --configuration Release --no-restore -p:SkipWebClientBuild=true --output "${RUNNER_TEMP}/isc-publish"
+          test -f "${RUNNER_TEMP}/isc-publish/wwwroot/index.html"
+          test ! -e "${RUNNER_TEMP}/isc-publish/wwwroot/auth-test"
+
+      - name: Upload security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: dependency-and-test-reports
+          path: |
+            artifacts/
+            **/TestResults/*.trx
+          if-no-files-found: warn
+          retention-days: 30
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+
+      - name: Scan Git history with Gitleaks
+        shell: pwsh
+        run: ./scripts/security/Invoke-Gitleaks.ps1 -Version 8.30.1 -ReportPath artifacts/gitleaks.sarif
+
+      - name: Upload secret-scan evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: gitleaks-report
+          path: artifacts/gitleaks.sarif
+          if-no-files-found: warn
+          retention-days: 30

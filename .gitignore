@@ -1,0 +1,27 @@
+.vs/
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/TestResults/
+artifacts/
+*.user
+*.suo
+*.cache
+*.db
+*.log
+
+appsettings.Local.json
+
+# Respaldos y volcados completos de base de datos
+/database-dumps/
+*.bak
+*.bacpac
+InterSanCarlosDb.sql
+
+# Archivos temporales de pruebas
+.codex-temp/
+**/.codex-temp/
+*-cookies.txt
+*-login.json
+*-enable.json

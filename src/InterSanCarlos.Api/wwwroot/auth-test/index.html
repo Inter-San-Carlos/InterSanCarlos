@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Inter San Carlos | Auth Test</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./app.js" defer></script>
+</head>
+<body>
+    <main class="page-shell" id="app-shell" aria-busy="true">
+        <section class="app-card" aria-labelledby="page-title">
+            <header class="hero">
+                <div class="hero__identity">
+                    <div class="shield" aria-hidden="true">
+                        <span>ISC</span>
+                    </div>
+                    <div>
+                        <p class="eyebrow">Seguridad y sesiones</p>
+                        <h1 id="page-title">Inter San Carlos</h1>
+                        <p class="subtitle">
+                            Prueba de autenticacion externa
+                        </p>
+                    </div>
+                </div>
+
+                <p class="dev-badge">Solo entorno de desarrollo</p>
+            </header>
+
+            <section
+                class="panel panel--message"
+                aria-live="polite"
+                aria-atomic="true">
+                <div id="feedback" class="feedback" hidden></div>
+            </section>
+
+            <section class="panel" aria-labelledby="status-title">
+                <div class="section-heading">
+                    <div>
+                        <p class="section-kicker">A</p>
+                        <h2 id="status-title">Estado de autenticacion</h2>
+                    </div>
+                    <div class="status-cluster">
+                        <span
+                            id="status-badge"
+                            class="status-pill status-pill--loading">
+                            Consultando estado...
+                        </span>
+                        <span
+                            id="loading-indicator"
+                            class="spinner"
+                            aria-hidden="true"></span>
+                    </div>
+                </div>
+
+                <p id="status-text" class="status-text">
+                    Consultando estado...
+                </p>
+            </section>
+
+            <div class="content-grid">
+                <section
+                    id="login-panel"
+                    class="panel"
+                    aria-labelledby="providers-title">
+                    <div class="section-heading">
+                        <div>
+                            <p class="section-kicker">B</p>
+                            <h2 id="providers-title">Proveedores disponibles</h2>
+                        </div>
+                    </div>
+
+                    <p class="panel-copy">
+                        Los botones se generan a partir de
+                        <code>/api/auth/external/providers</code>.
+                    </p>
+
+                    <div
+                        id="provider-list"
+                        class="provider-list"
+                        aria-live="polite"
+                        aria-busy="true"></div>
+
+                    <div class="panel-divider"></div>
+
+                    <div class="section-heading section-heading--compact">
+                        <div>
+                            <p class="section-kicker">C</p>
+                            <h3>Preferencias del inicio de sesion</h3>
+                        </div>
+                    </div>
+
+                    <form id="login-preferences" class="form-stack">
+                        <label class="checkbox-field" for="remember-me">
+                            <input id="remember-me" type="checkbox">
+                            <span>Mantener la sesion</span>
+                        </label>
+
+                        <div class="field">
+                            <label for="device-name">Nombre del dispositivo</label>
+                            <input
+                                id="device-name"
+                                name="deviceName"
+                                type="text"
+                                maxlength="120"
+                                autocomplete="off"
+                                spellcheck="false">
+                        </div>
+
+                        <p class="helper-text">
+                            Se enviara un fingerprint local de desarrollo sin
+                            almacenar credenciales.
+                        </p>
+                    </form>
+                </section>
+
+                <div
+                    id="authenticated-area"
+                    class="auth-stack"
+                    hidden>
+                    <section class="panel" aria-labelledby="user-title">
+                        <div class="section-heading">
+                            <div>
+                                <p class="section-kicker">D</p>
+                                <h2 id="user-title">Usuario autenticado</h2>
+                            </div>
+                        </div>
+
+                        <div class="identity-banner">
+                            <div>
+                                <p id="user-full-name" class="identity-name">-</p>
+                                <p id="user-email" class="identity-email">-</p>
+                            </div>
+                            <div id="role-chips" class="chip-row"></div>
+                        </div>
+
+                        <dl class="meta-grid">
+                            <div class="meta-item">
+                                <dt>UserId</dt>
+                                <dd id="user-id">-</dd>
+                            </div>
+                            <div class="meta-item">
+                                <dt>PersonId</dt>
+                                <dd id="person-id">-</dd>
+                            </div>
+                            <div class="meta-item">
+                                <dt>CurrentSessionId</dt>
+                                <dd id="session-id">-</dd>
+                            </div>
+                            <div class="meta-item">
+                                <dt>Vence</dt>
+                                <dd id="session-expires-at">-</dd>
+                            </div>
+                            <div class="meta-item">
+                                <dt>Permisos totales</dt>
+                                <dd id="permission-count">0</dd>
+                            </div>
+                        </dl>
+
+                        <details id="permissions-details" class="details-card">
+                            <summary>Ver permisos</summary>
+                            <ul id="permission-list" class="pill-list"></ul>
+                        </details>
+                    </section>
+
+                    <section class="panel" aria-labelledby="linked-title">
+                        <div class="section-heading">
+                            <div>
+                                <p class="section-kicker">E</p>
+                                <h2 id="linked-title">Proveedores vinculados</h2>
+                            </div>
+                        </div>
+
+                        <ul id="linked-logins" class="linked-list"></ul>
+                        <p id="linked-logins-empty" class="empty-state" hidden>
+                            No hay proveedores vinculados para este usuario.
+                        </p>
+                    </section>
+
+                    <section class="panel" aria-labelledby="sessions-title">
+                        <div class="section-heading">
+                            <div>
+                                <p class="section-kicker">F</p>
+                                <h2 id="sessions-title">Sesiones activas</h2>
+                            </div>
+                        </div>
+
+                        <div
+                            id="sessions-list"
+                            class="sessions-grid"
+                            aria-busy="false"></div>
+
+                        <p id="sessions-empty" class="empty-state" hidden>
+                            No hay sesiones para mostrar.
+                        </p>
+                    </section>
+                </div>
+            </div>
+
+            <section class="panel panel--actions" aria-labelledby="actions-title">
+                <div class="section-heading">
+                    <div>
+                        <p class="section-kicker">G</p>
+                        <h2 id="actions-title">Acciones</h2>
+                    </div>
+                </div>
+
+                <div class="action-row">
+                    <button
+                        id="refresh-button"
+                        class="action-button action-button--secondary"
+                        type="button">
+                        Actualizar estado
+                    </button>
+                    <button
+                        id="logout-button"
+                        class="action-button action-button--danger"
+                        type="button"
+                        disabled>
+                        Cerrar sesion
+                    </button>
+                </div>
+            </section>
+        </section>
+    </main>
+</body>
+</html>

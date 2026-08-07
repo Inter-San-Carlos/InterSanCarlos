@@ -1,0 +1,67 @@
+name: Staging DAST
+
+on:
+  schedule:
+    - cron: '13 7 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zap-full-scan:
+    name: OWASP ZAP full scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Validate scan configuration
+        env:
+          STAGING_BASE_URL: ${{ vars.STAGING_BASE_URL }}
+          STAGING_DAST_COOKIE: ${{ secrets.STAGING_DAST_COOKIE }}
+        run: |
+          if [[ -z "${STAGING_BASE_URL}" ]]; then
+            echo "STAGING_BASE_URL is required; a skipped DAST run is not release evidence."
+            exit 1
+          fi
+          if [[ -z "${STAGING_DAST_COOKIE}" ]]; then
+            echo "STAGING_DAST_COOKIE is required for the authenticated scan."
+            exit 1
+          fi
+
+      - name: Run unauthenticated scan
+        id: zap-unauthenticated
+        continue-on-error: true
+        uses: zaproxy/action-full-scan@3c58388149901b9a03b7718852c5ba889646c27c # v0.13.0
+        with:
+          target: ${{ vars.STAGING_BASE_URL }}
+          rules_file_name: security/zap-rules.tsv
+          cmd_options: '-a -j -m 5'
+          allow_issue_writing: false
+          fail_action: true
+          artifact_name: zap-dast-unauthenticated
+
+      - name: Run session-authenticated scan
+        id: zap-authenticated
+        continue-on-error: true
+        uses: zaproxy/action-full-scan@3c58388149901b9a03b7718852c5ba889646c27c # v0.13.0
+        env:
+          ZAP_AUTH_HEADER: Cookie
+          ZAP_AUTH_HEADER_VALUE: ${{ secrets.STAGING_DAST_COOKIE }}
+        with:
+          target: ${{ vars.STAGING_BASE_URL }}
+          rules_file_name: security/zap-rules.tsv
+          cmd_options: '-a -j -m 5'
+          allow_issue_writing: false
+          fail_action: true
+          artifact_name: zap-dast-authenticated
+
+      - name: Enforce DAST gate
+        if: always()
+        run: |
+          if [[ "${{ steps.zap-unauthenticated.outcome }}" == "failure" || "${{ steps.zap-authenticated.outcome }}" == "failure" ]]; then
+            echo "One or more ZAP scans reported blocking findings."
+            exit 1
+          fi
